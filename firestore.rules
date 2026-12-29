@@ -1,0 +1,296 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ─── Primitive Helpers ──────────────────────────────────────────────
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'phillipmarcoperez101305@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidNumber(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    // ─── Validation Blueprints ──────────────────────────────────────────
+    function isValidTrail(data) {
+      return data.keys().hasAll([
+        'id', 'name', 'peak', 'municipality', 'difficulty', 'elevationMeters',
+        'distanceKm', 'estimatedDays', 'status', 'advisory', 'dailyCap',
+        'bookedToday', 'maxHikersPerGuide', 'environmentalFee', 'lguPermitFee',
+        'denrFee', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'id', 'name', 'peak', 'municipality', 'difficulty', 'elevationMeters',
+        'distanceKm', 'estimatedDays', 'status', 'advisory', 'dailyCap',
+        'bookedToday', 'maxHikersPerGuide', 'environmentalFee', 'lguPermitFee',
+        'denrFee', 'imageUrl', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidString(data.name, 2, 100)
+      && isValidString(data.peak, 2, 80)
+      && isValidString(data.municipality, 2, 80)
+      && data.difficulty in ['Beginner', 'Moderate', 'Challenging', 'Expert']
+      && isValidNumber(data.elevationMeters, 100, 4000)
+      && isValidNumber(data.distanceKm, 1, 200)
+      && isValidNumber(data.estimatedDays, 1, 14)
+      && data.status in ['Open', 'Caution', 'Closed']
+      && isValidString(data.advisory, 0, 280)
+      && isValidNumber(data.dailyCap, 0, 500)
+      && isValidNumber(data.bookedToday, 0, 500)
+      && isValidNumber(data.maxHikersPerGuide, 1, 15)
+      && isValidNumber(data.environmentalFee, 0, 50000)
+      && isValidNumber(data.lguPermitFee, 0, 50000)
+      && isValidNumber(data.denrFee, 0, 50000)
+      && (!('imageUrl' in data) || isValidString(data.imageUrl, 0, 300))
+      && data.updatedAt == request.time;
+    }
+
+    function isValidGuide(data) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'fullName', 'accreditationCode', 'municipality',
+        'dailyRate', 'maxGroupSize', 'availability', 'verificationStatus',
+        'expiryDate', 'completedClimbs', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'id', 'ownerId', 'fullName', 'accreditationCode', 'municipality',
+        'dailyRate', 'maxGroupSize', 'availability', 'verificationStatus',
+        'expiryDate', 'completedClimbs', 'languages', 'avatarUrl', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.ownerId)
+      && isValidString(data.fullName, 2, 80)
+      && isValidString(data.accreditationCode, 3, 40)
+      && isValidString(data.municipality, 2, 80)
+      && isValidNumber(data.dailyRate, 0, 20000)
+      && isValidNumber(data.maxGroupSize, 1, 15)
+      && data.availability in ['Available', 'On Climb', 'Unavailable']
+      && data.verificationStatus in ['Pending', 'Verified', 'Suspended']
+      && isValidString(data.expiryDate, 4, 20)
+      && isValidNumber(data.completedClimbs, 0, 10000)
+      && (!('languages' in data) || (
+        data.languages is list &&
+        data.languages.size() <= 6 &&
+        (data.languages.size() == 0 || data.languages[0] is string)
+      ))
+      && (!('avatarUrl' in data) || isValidString(data.avatarUrl, 0, 300))
+      && data.updatedAt == request.time;
+    }
+
+    function isValidGuidePrivate(data) {
+      return data.keys().hasAll(['ownerId', 'phone', 'email', 'updatedAt'])
+      && data.keys().hasOnly(['ownerId', 'phone', 'email', 'updatedAt'])
+      && isValidId(data.ownerId)
+      && isValidString(data.phone, 5, 32)
+      && isValidString(data.email, 3, 120)
+      && data.updatedAt == request.time;
+    }
+
+    function isValidPermit(data) {
+      return data.keys().hasAll([
+        'id', 'permitCode', 'trailId', 'trailName', 'hikerUid', 'leadHikerName',
+        'emergencyContact', 'guideId', 'guideUid', 'guideName', 'climbDate',
+        'hikerCount', 'guidesRequired', 'environmentalSubtotal', 'lguSubtotal',
+        'denrSubtotal', 'guideSubtotal', 'totalFee', 'status', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'id', 'permitCode', 'trailId', 'trailName', 'hikerUid', 'leadHikerName',
+        'emergencyContact', 'guideId', 'guideUid', 'guideName', 'climbDate',
+        'hikerCount', 'guidesRequired', 'environmentalSubtotal', 'lguSubtotal',
+        'denrSubtotal', 'guideSubtotal', 'totalFee', 'status', 'checkInAt',
+        'checkOutAt', 'notes', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidString(data.permitCode, 5, 32)
+      && data.permitCode.matches('^TP-[A-Z0-9\\-]+$')
+      && isValidId(data.trailId)
+      && isValidString(data.trailName, 2, 100)
+      && isValidId(data.hikerUid)
+      && isValidString(data.leadHikerName, 2, 80)
+      && isValidString(data.emergencyContact, 5, 100)
+      && isValidId(data.guideId)
+      && isValidId(data.guideUid)
+      && isValidString(data.guideName, 2, 80)
+      && isValidString(data.climbDate, 8, 16)
+      && isValidNumber(data.hikerCount, 1, 50)
+      && isValidNumber(data.guidesRequired, 1, 20)
+      && isValidNumber(data.environmentalSubtotal, 0, 200000)
+      && isValidNumber(data.lguSubtotal, 0, 200000)
+      && isValidNumber(data.denrSubtotal, 0, 200000)
+      && isValidNumber(data.guideSubtotal, 0, 200000)
+      && isValidNumber(data.totalFee, 0, 500000)
+      && data.status in ['Pending', 'Confirmed', 'Active', 'Completed', 'Cancelled']
+      && (!('checkInAt' in data) || isValidString(data.checkInAt, 0, 40))
+      && (!('checkOutAt' in data) || isValidString(data.checkOutAt, 0, 40))
+      && (!('notes' in data) || isValidString(data.notes, 0, 240))
+      && data.createdAt is timestamp
+      && data.updatedAt == request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'preferredRole', 'updatedAt'])
+      && data.keys().hasOnly(['uid', 'displayName', 'preferredRole', 'updatedAt'])
+      && isValidId(data.uid)
+      && isValidString(data.displayName, 1, 80)
+      && data.preferredRole in ['hiker', 'guide']
+      && data.updatedAt == request.time;
+    }
+
+    // ─── Connectivity Probe ─────────────────────────────────────────────
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // ─── Admins (read-only for self check) ──────────────────────────────
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isVerifiedUser() && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // ─── Trails (public civic tourism directory) ────────────────────────
+    match /trails/{trailId} {
+      allow get: if isValidId(trailId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(trailId) && isValidTrail(incoming()) && incoming().id == trailId;
+      allow update: if isAdmin() && isValidId(trailId) && isValidTrail(incoming())
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'advisory', 'dailyCap', 'bookedToday',
+          'environmentalFee', 'lguPermitFee', 'denrFee',
+          'maxHikersPerGuide', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(trailId);
+    }
+
+    // ─── Guides (Split Collection: public directory vs private PII) ─────
+    match /guides/{guideId} {
+      allow get: if isValidId(guideId);
+      allow list: if true;
+      allow create: if isVerifiedUser() && isValidId(guideId) && isValidGuide(incoming())
+        && incoming().id == guideId
+        && (isAdmin() || (incoming().ownerId == request.auth.uid && incoming().verificationStatus == 'Pending'));
+      allow update: if isVerifiedUser() && isValidId(guideId) && isValidGuide(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'verificationStatus', 'availability', 'dailyRate', 'maxGroupSize',
+            'expiryDate', 'completedClimbs', 'updatedAt'
+          ])) ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+            'availability', 'updatedAt'
+          ]))
+        );
+      allow delete: if isAdmin() && isValidId(guideId);
+
+      match /private/{docId} {
+        allow get: if isValidId(guideId) && docId == 'contact' && isVerifiedUser() && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/guides/$(guideId)).data.ownerId == request.auth.uid
+        );
+        allow create, update: if isValidId(guideId) && docId == 'contact' && isVerifiedUser()
+          && isValidGuidePrivate(incoming())
+          && (isAdmin() || incoming().ownerId == request.auth.uid);
+        allow list, delete: if false;
+      }
+    }
+
+    // ─── Permits (strict owner/guide/admin RBAC + state machine) ────────
+    match /permits/{permitId} {
+      allow get: if isValidId(permitId) && isVerifiedUser() && (
+        isAdmin() ||
+        existing().hikerUid == request.auth.uid ||
+        existing().guideUid == request.auth.uid
+      );
+      allow list: if isVerifiedUser() && (
+        isAdmin() ||
+        resource.data.hikerUid == request.auth.uid ||
+        resource.data.guideUid == request.auth.uid
+      );
+      allow create: if isVerifiedUser() && isValidId(permitId) && isValidPermit(incoming())
+        && incoming().id == permitId
+        && incoming().hikerUid == request.auth.uid
+        && incoming().status == 'Pending'
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/trails/$(incoming().trailId))
+        && exists(/databases/$(database)/documents/guides/$(incoming().guideId));
+      allow update: if isVerifiedUser() && isValidId(permitId) && isValidPermit(incoming())
+        && incoming().id == existing().id
+        && incoming().hikerUid == existing().hikerUid
+        && incoming().trailId == existing().trailId
+        && incoming().guideId == existing().guideId
+        && incoming().guideUid == existing().guideUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'Completed' &&
+            existing().status != 'Cancelled' && (
+              // Action: Guide accepts Pending booking
+              (existing().guideUid == request.auth.uid
+                && existing().status == 'Pending'
+                && incoming().status == 'Confirmed'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+              // Action: Guide logs check-in
+              (existing().guideUid == request.auth.uid
+                && existing().status == 'Confirmed'
+                && incoming().status == 'Active'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'checkInAt', 'updatedAt'])) ||
+              // Action: Guide logs check-out
+              (existing().guideUid == request.auth.uid
+                && existing().status == 'Active'
+                && incoming().status == 'Completed'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'checkOutAt', 'updatedAt'])) ||
+              // Action: Hiker cancels Pending or Confirmed permit
+              (existing().hikerUid == request.auth.uid
+                && (existing().status == 'Pending' || existing().status == 'Confirmed')
+                && incoming().status == 'Cancelled'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+            )
+          )
+        );
+      allow delete: if isAdmin() && isValidId(permitId);
+    }
+
+    // ─── User Profiles (no self-assigned admin privileges) ──────────────
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && (request.auth.uid == userId || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId) && isVerifiedUser() && request.auth.uid == userId
+        && isValidUserProfile(incoming()) && incoming().uid == userId;
+      allow update: if isValidId(userId) && isVerifiedUser() && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredRole', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}

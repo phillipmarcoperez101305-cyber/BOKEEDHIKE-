@@ -1,0 +1,6 @@
+{
+  "name": "TrailPass — Davao Permit, Guide & Trail Status System",
+  "description": "Local hiking permit booking, live LGU/DENR trail status, mandatory guide ratio calculator, offline QR permit passes, guide check-in/check-out logs, and tourism admin dashboard for Davao Region trails.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

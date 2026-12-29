@@ -1,0 +1,148 @@
+{
+  "entities": {
+    "Trail": {
+      "title": "Trail",
+      "description": "Public hiking trail metadata, daily capacity cap, fee schedule, and live LGU/DENR status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "peak": { "type": "string", "maxLength": 80 },
+        "municipality": { "type": "string", "maxLength": 80 },
+        "difficulty": { "type": "string", "enum": ["Beginner", "Moderate", "Challenging", "Expert"] },
+        "elevationMeters": { "type": "number" },
+        "distanceKm": { "type": "number" },
+        "estimatedDays": { "type": "number" },
+        "status": { "type": "string", "enum": ["Open", "Caution", "Closed"] },
+        "advisory": { "type": "string", "maxLength": 280 },
+        "dailyCap": { "type": "number" },
+        "bookedToday": { "type": "number" },
+        "maxHikersPerGuide": { "type": "number" },
+        "environmentalFee": { "type": "number" },
+        "lguPermitFee": { "type": "number" },
+        "denrFee": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "name", "peak", "municipality", "difficulty", "elevationMeters",
+        "distanceKm", "estimatedDays", "status", "advisory", "dailyCap",
+        "bookedToday", "maxHikersPerGuide", "environmentalFee", "lguPermitFee",
+        "denrFee", "updatedAt"
+      ]
+    },
+    "Guide": {
+      "title": "Guide",
+      "description": "Accredited mountain guide public directory profile without PII.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "maxLength": 80 },
+        "accreditationCode": { "type": "string", "maxLength": 40 },
+        "municipality": { "type": "string", "maxLength": 80 },
+        "dailyRate": { "type": "number" },
+        "maxGroupSize": { "type": "number" },
+        "availability": { "type": "string", "enum": ["Available", "On Climb", "Unavailable"] },
+        "verificationStatus": { "type": "string", "enum": ["Pending", "Verified", "Suspended"] },
+        "expiryDate": { "type": "string", "maxLength": 20 },
+        "completedClimbs": { "type": "number" },
+        "languages": { "type": "array", "description": "Up to 6 spoken languages" },
+        "avatarUrl": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "ownerId", "fullName", "accreditationCode", "municipality",
+        "dailyRate", "maxGroupSize", "availability", "verificationStatus",
+        "expiryDate", "completedClimbs", "updatedAt"
+      ]
+    },
+    "GuidePrivate": {
+      "title": "GuidePrivate",
+      "description": "Isolated PII contact record for an accredited guide.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "phone": { "type": "string", "maxLength": 32 },
+        "email": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "phone", "email", "updatedAt"]
+    },
+    "Permit": {
+      "title": "Permit",
+      "description": "Hiker climb permit booking, itemized fee breakdown, QR reference, and guide check-in/out logs.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "permitCode": { "type": "string", "maxLength": 32, "pattern": "^TP-[A-Z0-9\\-]+$" },
+        "trailId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "trailName": { "type": "string", "maxLength": 100 },
+        "hikerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "leadHikerName": { "type": "string", "maxLength": 80 },
+        "emergencyContact": { "type": "string", "maxLength": 100 },
+        "guideId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guideUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guideName": { "type": "string", "maxLength": 80 },
+        "climbDate": { "type": "string", "maxLength": 16 },
+        "hikerCount": { "type": "number" },
+        "guidesRequired": { "type": "number" },
+        "environmentalSubtotal": { "type": "number" },
+        "lguSubtotal": { "type": "number" },
+        "denrSubtotal": { "type": "number" },
+        "guideSubtotal": { "type": "number" },
+        "totalFee": { "type": "number" },
+        "status": { "type": "string", "enum": ["Pending", "Confirmed", "Active", "Completed", "Cancelled"] },
+        "checkInAt": { "type": "string", "maxLength": 40 },
+        "checkOutAt": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "permitCode", "trailId", "trailName", "hikerUid", "leadHikerName",
+        "emergencyContact", "guideId", "guideUid", "guideName", "climbDate",
+        "hikerCount", "guidesRequired", "environmentalSubtotal", "lguSubtotal",
+        "denrSubtotal", "guideSubtotal", "totalFee", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user display preferences with no self-assigned privileges.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "preferredRole": { "type": "string", "enum": ["hiker", "guide"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "preferredRole", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Server-trusted admin UID lookup table."
+    },
+    "/trails/{trailId}": {
+      "schema": { "$ref": "#/entities/Trail" },
+      "description": "Publicly readable Davao region trail records; writable only by Tourism/LGU admins."
+    },
+    "/guides/{guideId}": {
+      "schema": { "$ref": "#/entities/Guide" },
+      "description": "Publicly readable accredited guide profiles without PII."
+    },
+    "/guides/{guideId}/private/contact": {
+      "schema": { "$ref": "#/entities/GuidePrivate" },
+      "description": "Private contact details for guides, readable only by owner or admin."
+    },
+    "/permits/{permitId}": {
+      "schema": { "$ref": "#/entities/Permit" },
+      "description": "Hiker climb permits with strict owner/guide/admin read boundaries and state-machine transitions."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user preference records."
+    }
+  }
+}
